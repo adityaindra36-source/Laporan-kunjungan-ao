@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Kunjungan AO</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #e2e8f0; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 430px; min-height: 100vh; background: #fff; position: relative; }
+
+    /* Halaman Form */
+    .form-page { padding: 16px 16px 28px; }
+    .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .header-bar h2 { margin: 0; font-size: 18px; color: #0f172a; }
+    .btn-gps {
+      padding: 7px 11px; border-radius: 9px; border: 1px solid #cbd5e1;
+      background: #f1f5f9; color: #0f172a; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    .camera-card {
+      background: #0f172a; border-radius: 14px; padding: 12px; margin-bottom: 14px; color: #fff;
+    }
+    .camera-preview-wrap {
+      width: 100%; max-width: 210px; aspect-ratio: 9 / 16; margin: 0 auto 10px;
+      background: #1e293b; border-radius: 10px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .camera-preview-wrap img, .camera-preview-wrap video {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .camera-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-cam {
+      padding: 9px 10px; border-radius: 9px; border: 0; font-size: 12px; font-weight: 700; cursor: pointer;
+      background: #334155; color: #fff;
+    }
+    .btn-cam.snap { background: #2563eb; }
+
+    .form-group { margin-bottom: 11px; }
+    label { display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px; }
+    input {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 10px; font-size: 14px; background: #f8fafc; color: #0f172a;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-primary {
+      width: 100%; padding: 13px; border: 0; border-radius: 12px; margin-top: 6px;
+      background: #1e293b; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    /* Halaman Ringkasan */
+    .summary-page { display: none; min-height: 100vh; background: #1e293b; flex-direction: column; }
+    .summary-page.active { display: flex; }
+    .photo-stage {
+      position: relative; padding: 18px 20px 24px; display: flex;
+      justify-content: center; align-items: center; min-height: 290px;
+    }
+    .btn-close {
+      position: absolute; top: 14px; right: 14px; width: 34px; height: 34px;
+      border-radius: 50%; border: 0; background: rgba(255,255,255,0.18);
+      color: #fff; font-size: 16px; cursor: pointer;
+    }
+    .photo-box {
+      width: 195px; aspect-ratio: 9 / 16; background: #334155; border-radius: 10px;
+      overflow: hidden; display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-size: 12px;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: none; }
+
+    .card-sheet {
+      flex: 1; background: #fff; border-top-left-radius: 22px; border-top-right-radius: 22px;
+      padding: 18px 16px 22px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .top-meta { display: flex; justify-content: space-between; align-items: center; }
+    .badge-saved {
+      background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 800;
+      padding: 5px 10px; border-radius: 999px; border: 1px solid #86efac;
+    }
+    .badge-saved.pending {
+      background: #fef9c3; color: #854d0e; border-color: #fde047;
+    }
+    .time-text { font-size: 12px; color: #475569; font-weight: 600; }
+
+    .info-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 12px;
+    }
+    .info-label { font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .info-val { font-size: 14px; font-weight: 600; color: #0f172a; margin-top: 2px; }
+
+    .actions { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 8px; }
+    .btn-wa {
+      padding: 13px; border: 0; border-radius: 12px; background: #16a34a;
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn-done {
+      padding: 13px; border: 0; border-radius: 12px; background: #1e293b;
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    canvas { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- FORM INPUT -->
+    <section class="form-page" id="formPage">
+      <div class="header-bar">
+        <h2>Laporan Kunjungan AO</h2>
+        <button type="button" class="btn-gps" id="btnAmbilGps">📍 Ambil GPS</button>
+      </div>
+
+      <div class="camera-card">
+        <div class="camera-preview-wrap">
+          <video id="videoStream" autoplay playsinline style="display:none;"></video>
+          <img id="formPhotoPreview" alt="Preview Foto" style="display:none;" />
+          <span id="camPlaceholder" style="font-size:12px; color:#94a3b8; text-align:center; padding:8px;">
+            Buka kamera atau pilih foto kunjungan
+          </span>
+        </div>
+        <div class="camera-actions">
+          <button type="button" class="btn-cam" id="btnBukaKamera">📷 Kamera</button>
+          <button type="button" class="btn-cam snap" id="btnAmbilFoto" style="display:none;">● Jepret</button>
+          <button type="button" class="btn-cam" id="btnPilihFile">🖼️ Galeri</button>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;" />
+        </div>
+      </div>
+
+      <form id="visitForm">
+        <div class="form-group">
+          <label>NIK / ID AO</label>
+          <input type="text" id="nik" value="020120201" required />
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Nama Nasabah</label>
+            <input type="text" id="nama" placeholder="Viany yoniar" required />
+          </div>
+          <div class="form-group">
+            <label>Usaha</label>
+            <input type="text" id="usaha" placeholder="Staff pembukuan" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Keperluan Kunjungan</label>
+          <input type="text" id="keperluan" list="opsiKeperluan" placeholder="Penawaran Fu tambah deposito" required />
+          <datalist id="opsiKeperluan">
+            <option value="Follow Up Nasabah"></option>
+            <option value="Penawaran Fu tambah deposito"></option>
+            <option value="Penawaran & Pengajuan Kredit"></option>
+            <option value="Monitoring Usaha / Pembayaran"></option>
+          </datalist>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Hasil</label>
+            <input type="text" id="hasil" placeholder="Deposito di bank lain" required />
+          </div>
+          <div class="form-group">
+            <label>Tindak Lanjut</label>
+            <input type="text" id="tindakLanjut" placeholder="Fu 2 Minggu lagi" required />
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Lokasi</label>
+            <input type="text" id="lokasi" value="138, Wirosari" required />
+          </div>
+          <div class="form-group">
+            <label>Koordinat</label>
+            <input type="text" id="koordinat" value="-7.08052, 111.09064" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btnSubmit">Simpan & Lihat Ringkasan</button>
+      </form>
+    </section>
+
+    <!-- HALAMAN RINGKASAN -->
+    <section class="summary-page" id="summaryPage">
+      <div class="photo-stage">
+        <button type="button" class="btn-close" id="btnClose" title="Kembali">✕</button>
+        <div class="photo-box">
+          <span id="photoPlaceholder">Belum ada foto</span>
+          <img id="summaryPhoto" alt="Foto Kunjungan Ber-Watermark" />
+        </div>
+      </div>
+
+      <div class="card-sheet">
+        <div class="top-meta">
+          <span class="badge-saved" id="statusBadge">✓ TERSIMPAN</span>
+          <span class="time-text" id="waktuSimpan">01 Des 2026, 11.03</span>
+        </div>
+
+        <div class="info-box">
+          <div class="info-label">NIK / ID</div>
+          <div class="info-val" id="outNik">-</div>
+        </div>
+
+        <div class="row-2">
+          <div class="info-box">
+            <div class="info-label">Nama Nasabah</div>
+            <div class="info-val" id="outNama">-</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">Usaha</div>
+            <div class="info-val" id="outUsaha">-</div>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="info-label">Keperluan Kunjungan</div>
+          <div class="info-val" id="outKeperluan">-</div>
+        </div>
+
+        <div class="row-2">
+          <div class="info-box">
+            <div class="info-label">Hasil</div>
+            <div class="info-val" id="outHasil">-</div>
+          </div>
+          <div class="info-box">
+            <div class="info-label">Tindak Lanjut</div>
+            <div class="info-val" id="outTindakLanjut">-</div>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="info-label">Lokasi & Koordinat</div>
+          <div class="info-val" id="outLokasi">-</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;" id="outKoordinat">-</div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn-wa" id="btnWa">➤ Kirim ke WA</button>
+          <button type="button" class="btn-done" id="btnDone">Selesai</button>
+        </div>
+      </div>
+    </section>
+
+    <canvas id="watermarkCanvas"></canvas>
+  </div>
+
+  <script>
+    // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwNH4Y6ZqJSBrGMcYTt44ncs3-BbPlaUvfYAwYSw2prhRnNMuf_U3EUYZ2a-1iOatMV6A/exec';
+    // Opsional: isi nomor WA tujuan format internasional tanpa '+', contoh '6281234567890'
+    const DEFAULT_WA_NUMBER = '';
+
+    const formPage = document.getElementById('formPage');
+    const summaryPage = document.getElementById('summaryPage');
+    const visitForm = document.getElementById('visitForm');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const statusBadge = document.getElementById('statusBadge');
+    const videoStream = document.getElementById('videoStream');
+    const formPhotoPreview = document.getElementById('formPhotoPreview');
+    const camPlaceholder = document.getElementById('camPlaceholder');
+    const btnBukaKamera = document.getElementById('btnBukaKamera');
+    const btnAmbilFoto = document.getElementById('btnAmbilFoto');
+    const btnPilihFile = document.getElementById('btnPilihFile');
+    const fileInput = document.getElementById('fileInput');
+    const canvas = document.getElementById('watermarkCanvas');
+
+    let activeStream = null;
+    let rawImageSrc = null;
+    let watermarkedDataUrl = null;
+    let uploadedFotoUrl = '';
+    let currentReport = null;
+
+    const nikInput = document.getElementById('nik');
+    if (localStorage.getItem('ao_nik')) nikInput.value = localStorage.getItem('ao_nik');
+    nikInput.addEventListener('change', () => localStorage.setItem('ao_nik', nikInput.value.trim()));
+
+    function formatWaktuIndonesia(date = new Date()) {
+      const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const tgl = String(date.getDate()).padStart(2, '0');
+      const bln = bulan[date.getMonth()];
+      const thn = date.getFullYear();
+      const jam = String(date.getHours()).padStart(2, '0');
+      const mnt = String(date.getMinutes()).padStart(2, '0');
+      return `${tgl} ${bln} ${thn}, ${jam}.${mnt}`;
+    }
+
+    function stopCamera() {
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      }
+      videoStream.style.display = 'none';
+      btnAmbilFoto.style.display = 'none';
+    }
+
+    function setRawPhoto(src) {
+      rawImageSrc = src;
+      stopCamera();
+      camPlaceholder.style.display = 'none';
+      formPhotoPreview.src = src;
+      formPhotoPreview.style.display = 'block';
+    }
+
+    btnBukaKamera.addEventListener('click', async () => {
+      try {
+        stopCamera();
+        formPhotoPreview.style.display = 'none';
+        camPlaceholder.style.display = 'none';
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        videoStream.srcObject = activeStream;
+        videoStream.style.display = 'block';
+        btnAmbilFoto.style.display = 'block';
+      } catch (err) {
+        alert('Kamera langsung tidak tersedia di browser/koneksi ini. Silakan pakai tombol Galeri.');
+        fileInput.click();
+      }
+    });
+
+    btnAmbilFoto.addEventListener('click', () => {
+      if (!videoStream.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = videoStream.videoWidth;
+      c.height = videoStream.videoHeight;
+      c.getContext('2d').drawImage(videoStream, 0, 0);
+      setRawPhoto(c.toDataURL('image/jpeg', 0.85));
+    });
+
+    btnPilihFile.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => setRawPhoto(reader.result);
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnAmbilGps').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('Browser tidak mendukung GPS.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude.toFixed(5);
+          const lng = pos.coords.longitude.toFixed(5);
+          document.getElementById('koordinat').value = `${lat}, ${lng}`;
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+            const data = await res.json();
+            if (data && data.display_name) {
+              const ringkas = data.display_name.split(',').slice(0, 2).join(',').trim();
+              if (ringkas) document.getElementById('lokasi').value = ringkas;
+            }
+          } catch (_) {}
+        },
+        () => alert('Gagal mengambil koordinat GPS. Pastikan izin lokasi aktif.')
+      );
+    });
+
+    function buatWatermark(imgSrc, nik, waktu, lokasi, koord) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const targetW = 720;
+          const targetH = Math.round((img.height / img.width) * targetW);
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const barH = Math.max(68, Math.round(targetH * 0.11));
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          ctx.fillRect(0, targetH - barH, targetW, barH);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(`ID ${nik} | ${waktu}`, 18, targetH - barH + 28);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '16px sans-serif';
+          ctx.fillText(`${lokasi} (${koord})`, 18, targetH - barH + 54);
+
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = imgSrc;
+      });
+    }
+
+    async function kirimKeGoogleSheets(payload) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('GANTI_DENGAN_WEB_APP_URL_ANDA')) {
+        return { ok: false, reason: 'URL Apps Script belum diisi' };
+      }
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        return { ok: json.status === 'ok', fotoUrl: json.fotoUrl || '' };
+      } catch (err) {
+        return { ok: false, reason: err.message };
+      }
+    }
+
+    function dataUrlToFile(dataUrl, filename) {
+      const arr = dataUrl.split(',');
+      const mime = arr[0].match(/:(.*?);/)[1];
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) u8arr[n] = bstr.charCodeAt(n);
+      return new File([u8arr], filename, { type: mime });
+    }
+
+    visitForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = 'Menyimpan...';
+
+      const waktu = formatWaktuIndonesia();
+      const nik = document.getElementById('nik').value.trim();
+      const nama = document.getElementById('nama').value.trim();
+      const usaha = document.getElementById('usaha').value.trim();
+      const keperluan = document.getElementById('keperluan').value.trim();
+      const hasil = document.getElementById('hasil').value.trim();
+      const tindakLanjut = document.getElementById('tindakLanjut').value.trim();
+      const lokasi = document.getElementById('lokasi').value.trim();
+      const koordinat = document.getElementById('koordinat').value.trim();
+
+      watermarkedDataUrl = rawImageSrc
+        ? await buatWatermark(rawImageSrc, nik, waktu, lokasi, koordinat)
+        : null;
+
+      uploadedFotoUrl = '';
+      const simpanRes = await kirimKeGoogleSheets({
+        waktu, nik, nama, usaha, keperluan, hasil, tindakLanjut, lokasi, koordinat,
+        fotoBase64: watermarkedDataUrl || ''
+      });
+
+      if (simpanRes.ok) {
+        uploadedFotoUrl = simpanRes.fotoUrl || '';
+        statusBadge.textContent = '✓ TERSIMPAN';
+        statusBadge.classList.remove('pending');
+      } else {
+        statusBadge.textContent = 'LOKAL / BELUM SYNC';
+        statusBadge.classList.add('pending');
+      }
+
+      currentReport = {
+        waktu, nik, nama, usaha, keperluan, hasil, tindakLanjut, lokasi, koordinat,
+        fotoUrl: uploadedFotoUrl
+      };
+
+      document.getElementById('waktuSimpan').textContent = waktu;
+      document.getElementById('outNik').textContent = nik;
+      document.getElementById('outNama').textContent = nama;
+      document.getElementById('outUsaha').textContent = usaha;
+      document.getElementById('outKeperluan').textContent = keperluan;
+      document.getElementById('outHasil').textContent = hasil;
+      document.getElementById('outTindakLanjut').textContent = tindakLanjut;
+      document.getElementById('outLokasi').textContent = '📍 ' + lokasi;
+      document.getElementById('outKoordinat').textContent = 'Koordinat: ' + koordinat;
+
+      const summaryPhoto = document.getElementById('summaryPhoto');
+      const photoPlaceholder = document.getElementById('photoPlaceholder');
+      if (watermarkedDataUrl) {
+        summaryPhoto.src = watermarkedDataUrl;
+        summaryPhoto.style.display = 'block';
+        photoPlaceholder.style.display = 'none';
+      } else {
+        summaryPhoto.style.display = 'none';
+        photoPlaceholder.style.display = 'block';
+      }
+
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = 'Simpan & Lihat Ringkasan';
+      stopCamera();
+      formPage.style.display = 'none';
+      summaryPage.classList.add('active');
+    });
+
+    function susunPesanWa(r) {
+      const mapsLink = `https://maps.google.com/?q=${encodeURIComponent(r.koordinat)}`;
+      const baris = [
+        '*LAPORAN KUNJUNGAN AO*',
+        `Waktu: ${r.waktu}`,
+        `NIK/ID: ${r.nik}`,
+        `Nama Nasabah: ${r.nama}`,
+        `Usaha: ${r.usaha}`,
+        `Keperluan: ${r.keperluan}`,
+        `Hasil: ${r.hasil}`,
+        `Tindak Lanjut: ${r.tindakLanjut}`,
+        `Lokasi: ${r.lokasi}`,
+        `Koordinat: ${r.koordinat}`,
+        `Maps: ${mapsLink}`
+      ];
+      if (r.fotoUrl) baris.push(`Foto Drive: ${r.fotoUrl}`);
+      return baris.join('\n');
+    }
+
+    document.getElementById('btnWa').addEventListener('click', async () => {
+      if (!currentReport) return;
+      const pesan = susunPesanWa(currentReport);
+
+      // Di HP modern, coba share file foto ber-watermark + teks sekaligus
+      if (watermarkedDataUrl && navigator.canShare) {
+        try {
+          const fotoFile = dataUrlToFile(watermarkedDataUrl, `Kunjungan_${currentReport.nik}.jpg`);
+          if (navigator.canShare({ files: [fotoFile] })) {
+            await navigator.share({
+              title: 'Laporan Kunjungan AO',
+              text: pesan,
+              files: [fotoFile]
+            });
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      const base = DEFAULT_WA_NUMBER
+        ? `https://wa.me/${DEFAULT_WA_NUMBER}?text=`
+        : 'https://wa.me/?text=';
+      window.open(base + encodeURIComponent(pesan), '_blank');
+    });
+
+    function kembaliKeForm() {
+      summaryPage.classList.remove('active');
+      formPage.style.display = 'block';
+    }
+
+    document.getElementById('btnClose').addEventListener('click', kembaliKeForm);
+    document.getElementById('btnDone').addEventListener('click', () => {
+      ['nama', 'usaha', 'keperluan', 'hasil', 'tindakLanjut'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      rawImageSrc = null;
+      watermarkedDataUrl = null;
+      uploadedFotoUrl = '';
+      currentReport = null;
+      formPhotoPreview.style.display = 'none';
+      camPlaceholder.style.display = 'block';
+      kembaliKeForm();
+    });
+  </script>
+</body>
+</html>
