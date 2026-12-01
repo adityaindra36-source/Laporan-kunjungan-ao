@@ -50,20 +50,32 @@
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    /* Dropdown sugesti ID & Nama Karyawan dalam satu kolom */
+    /* Combobox satu kolom: ketik atau pilih daftar */
+    .combo-wrap { position: relative; display: flex; align-items: center; }
+    .combo-wrap input { padding-right: 38px; }
+    .btn-toggle-list {
+      position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+      width: 30px; height: 30px; border: 0; border-radius: 8px;
+      background: transparent; color: #475569; font-size: 12px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .btn-toggle-list:active { background: #e2e8f0; }
+
     .suggest-box {
-      display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 40;
+      display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 50;
       background: #fff; border: 1px solid #94a3b8; border-radius: 10px;
-      max-height: 190px; overflow-y: auto; box-shadow: 0 10px 20px rgba(15,23,42,0.15);
-      margin-top: 3px;
+      max-height: 200px; overflow-y: auto; box-shadow: 0 10px 24px rgba(15,23,42,0.18);
+      margin-top: 4px;
     }
     .suggest-item {
-      padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer;
+      padding: 11px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
     }
     .suggest-item:last-child { border-bottom: 0; }
     .suggest-item:hover, .suggest-item:active { background: #e2e8f0; }
     .suggest-nik { font-weight: 700; color: #0f172a; }
-    .suggest-nama { color: #475569; margin-left: 4px; }
+    .suggest-nama { color: #475569; }
+    .suggest-empty { padding: 11px 12px; font-size: 12px; color: #64748b; }
 
     .gps-status {
       font-size: 11px; color: #64748b; margin-top: -6px; margin-bottom: 12px;
@@ -180,7 +192,10 @@
       <form id="visitForm" autocomplete="off">
         <div class="form-group">
           <label>ID & Nama Karyawan (Ketik atau Pilih)</label>
-          <input type="text" id="nik" autocomplete="off" required />
+          <div class="combo-wrap">
+            <input type="text" id="nik" autocomplete="off" required />
+            <button type="button" class="btn-toggle-list" id="btnToggleKaryawan" title="Tampilkan daftar karyawan">?</button>
+          </div>
           <div class="suggest-box" id="nikSuggestBox"></div>
         </div>
 
@@ -293,10 +308,15 @@
 
   <script>
     // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA (berakhiran /exec)
-    const APPS_SCRIPT_URL = ''https://script.google.com/macros/s/AKfycbwNH4Y6ZqJSBrGMcYTt44ncs3-BbPlaUvfYAwYSw2prhRnNMuf_U3EUYZ2a-1iOatMV6A/exec';';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwNH4Y6ZqJSBrGMcYTt44ncs3-BbPlaUvfYAwYSw2prhRnNMuf_U3EUYZ2a-1iOatMV6A/exec';
     const DEFAULT_WA_NUMBER = '';
 
-    let daftarKaryawan = [];
+    // Akan langsung digantikan dengan data asli dari sheet 'Karyawan' begitu fetch berhasil
+    let daftarKaryawan = [
+      { nik: '1', nama: 'INDRA' },
+      { nik: '2', nama: 'NIA' },
+      { nik: '3', nama: 'UMI' }
+    ];
     let sedangMemuatKaryawan = false;
 
     const formPage = document.getElementById('formPage');
@@ -313,6 +333,7 @@
     const btnAmbilFoto = document.getElementById('btnAmbilFoto');
     const canvas = document.getElementById('watermarkCanvas');
     const nikInput = document.getElementById('nik');
+    const btnToggleKaryawan = document.getElementById('btnToggleKaryawan');
     const nikSuggestBox = document.getElementById('nikSuggestBox');
     const lokasiInput = document.getElementById('lokasi');
     const koordinatInput = document.getElementById('koordinat');
@@ -348,7 +369,7 @@
         const res = await fetch(url, { method: 'GET', redirect: 'follow' });
         const text = await res.text();
         const json = JSON.parse(text);
-        if (json.status === 'ok' && Array.isArray(json.karyawan)) {
+        if (json.status === 'ok' && Array.isArray(json.karyawan) && json.karyawan.length > 0) {
           daftarKaryawan = json.karyawan;
         }
       } catch (err) {
@@ -359,8 +380,8 @@
     }
     muatDaftarKaryawan();
 
-    function tampilkanSugestiKaryawan(keyword) {
-      const q = keyword.trim().toLowerCase();
+    function tampilkanSugestiKaryawan(keyword, paksaTampilSemua = false) {
+      const q = paksaTampilSemua ? '' : keyword.trim().toLowerCase();
       const sumber = q
         ? daftarKaryawan.filter(k =>
             String(k.nik || '').toLowerCase().includes(q) ||
@@ -370,41 +391,55 @@
         : daftarKaryawan;
 
       if (sumber.length === 0) {
-        nikSuggestBox.style.display = 'none';
+        nikSuggestBox.innerHTML = `<div class="suggest-empty">Tidak ada data cocok</div>`;
+        nikSuggestBox.style.display = 'block';
         return;
       }
 
       nikSuggestBox.innerHTML = sumber.map(k => {
+        const idTampil = String(k.nik || '').trim();
+        const namaTampil = String(k.nama || '').trim();
         const label = formatLabelKaryawan(k);
         return `
           <div class="suggest-item" data-label="${escapeHtml(label)}">
-            <span class="suggest-nik">${escapeHtml(String(k.nik || '').trim())}</span>
-            ${k.nama ? `<span class="suggest-nama">- ${escapeHtml(String(k.nama || '').trim())}</span>` : ''}
+            <span class="suggest-nik">${escapeHtml(idTampil)}</span>
+            ${namaTampil ? `<span class="suggest-nama">- ${escapeHtml(namaTampil)}</span>` : ''}
           </div>
         `;
       }).join('');
       nikSuggestBox.style.display = 'block';
     }
 
-    nikInput.addEventListener('input', async () => {
-      if (daftarKaryawan.length === 0) await muatDaftarKaryawan();
-      tampilkanSugestiKaryawan(nikInput.value);
+    nikInput.addEventListener('input', () => {
+      tampilkanSugestiKaryawan(nikInput.value, false);
     });
 
     nikInput.addEventListener('focus', async () => {
-      if (daftarKaryawan.length === 0) await muatDaftarKaryawan();
-      tampilkanSugestiKaryawan(nikInput.value);
+      await muatDaftarKaryawan();
+      tampilkanSugestiKaryawan(nikInput.value, false);
     });
 
-    nikSuggestBox.addEventListener('click', (e) => {
+    btnToggleKaryawan.addEventListener('pointerdown', async (e) => {
+      e.preventDefault();
+      if (nikSuggestBox.style.display === 'block') {
+        nikSuggestBox.style.display = 'none';
+        return;
+      }
+      await muatDaftarKaryawan();
+      tampilkanSugestiKaryawan('', true);
+      nikInput.focus();
+    });
+
+    nikSuggestBox.addEventListener('pointerdown', (e) => {
       const item = e.target.closest('.suggest-item');
       if (!item) return;
+      e.preventDefault();
       nikInput.value = item.dataset.label;
       nikSuggestBox.style.display = 'none';
     });
 
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#nik') && !e.target.closest('#nikSuggestBox')) {
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.form-group')) {
         nikSuggestBox.style.display = 'none';
       }
     });
