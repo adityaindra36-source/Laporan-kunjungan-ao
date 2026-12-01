@@ -38,27 +38,27 @@
 
     .form-group { margin-bottom: 11px; position: relative; }
     label { display: block; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px; }
-    input {
+    input, select {
       width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
       border-radius: 10px; font-size: 14px; background: #f8fafc; color: #0f172a;
     }
     input[readonly] {
       background: #eef2f6; color: #334155; cursor: not-allowed;
     }
+    .karyawan-combo { display: flex; flex-direction: column; gap: 6px; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     /* Dropdown sugesti NIK/Karyawan */
     .suggest-box {
-      display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
-      max-height: 180px; overflow-y: auto; box-shadow: 0 10px 20px rgba(15,23,42,0.12);
-      margin-top: 3px;
+      display: none; position: absolute; left: 0; right: 0; top: 40px; z-index: 40;
+      background: #fff; border: 1px solid #94a3b8; border-radius: 10px;
+      max-height: 180px; overflow-y: auto; box-shadow: 0 10px 20px rgba(15,23,42,0.15);
     }
     .suggest-item {
-      padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer;
+      padding: 10px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; cursor: pointer;
     }
     .suggest-item:last-child { border-bottom: 0; }
-    .suggest-item:hover, .suggest-item:active { background: #f1f5f9; }
+    .suggest-item:hover, .suggest-item:active { background: #e2e8f0; }
     .suggest-nik { font-weight: 700; color: #0f172a; }
     .suggest-nama { color: #475569; margin-left: 6px; }
 
@@ -130,7 +130,7 @@
     <section class="form-page" id="formPage">
       <div class="header-bar">
         <h2>Laporan Kunjungan AO</h2>
-        <button type="button" class="btn-gps" id="btnAmbilGps">📍 Perbarui GPS</button>
+        <button type="button" class="btn-gps" id="btnAmbilGps">?? Perbarui GPS</button>
       </div>
 
       <!-- KAMERA REAL-TIME ONLY -->
@@ -143,16 +143,21 @@
           </span>
         </div>
         <div class="camera-actions">
-          <button type="button" class="btn-cam" id="btnBukaKamera">📷 Buka Kamera</button>
-          <button type="button" class="btn-cam" id="btnGantiKamera" style="display:none;">🔄 Balik</button>
-          <button type="button" class="btn-cam snap" id="btnAmbilFoto" style="display:none;">● Jepret Foto</button>
+          <button type="button" class="btn-cam" id="btnBukaKamera">?? Buka Kamera</button>
+          <button type="button" class="btn-cam" id="btnGantiKamera" style="display:none;">?? Balik</button>
+          <button type="button" class="btn-cam snap" id="btnAmbilFoto" style="display:none;">? Jepret Foto</button>
         </div>
       </div>
 
       <form id="visitForm" autocomplete="off">
         <div class="form-group">
-          <label>NIK / ID AO (Ketik ID atau Nama)</label>
-          <input type="text" id="nik" autocomplete="off" required />
+          <label>NIK / ID AO (Ketik atau Pilih dari Daftar)</label>
+          <div class="karyawan-combo">
+            <input type="text" id="nik" autocomplete="off" required />
+            <select id="karyawanSelect" aria-label="Pilih Karyawan">
+              <option value="">-- Pilih dari daftar karyawan --</option>
+            </select>
+          </div>
           <div class="suggest-box" id="nikSuggestBox"></div>
         </div>
 
@@ -202,7 +207,7 @@
     <!-- HALAMAN RINGKASAN -->
     <section class="summary-page" id="summaryPage">
       <div class="photo-stage">
-        <button type="button" class="btn-close" id="btnClose" title="Kembali">✕</button>
+        <button type="button" class="btn-close" id="btnClose" title="Kembali">?</button>
         <div class="photo-box">
           <span id="photoPlaceholder">Belum ada foto</span>
           <img id="summaryPhoto" alt="Foto Kunjungan Ber-Watermark" />
@@ -211,7 +216,7 @@
 
       <div class="card-sheet">
         <div class="top-meta">
-          <span class="badge-saved" id="statusBadge">✓ TERSIMPAN</span>
+          <span class="badge-saved" id="statusBadge">? TERSIMPAN</span>
           <span class="time-text" id="waktuSimpan">-</span>
         </div>
 
@@ -254,7 +259,7 @@
         </div>
 
         <div class="actions">
-          <button type="button" class="btn-wa" id="btnWa">➤ Kirim ke WA</button>
+          <button type="button" class="btn-wa" id="btnWa">? Kirim ke WA</button>
           <button type="button" class="btn-done" id="btnDone">Selesai</button>
         </div>
       </div>
@@ -264,11 +269,15 @@
   </div>
 
   <script>
-    // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA
-    const APPS_SCRIPT_URL = 'GANTI_DENGAN_WEB_APP_URL_ANDA';
+    // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA (berakhiran /exec)
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/library/d/1qiWXsRRYsfiWFq3Zt5k6guK5duSuzWELr1EcNpgEwmkehfHap6_ndfLJ/3';
     const DEFAULT_WA_NUMBER = '';
 
-    let daftarKaryawan = [];
+    // Daftar cadangan jika sheet 'Karyawan' kosong atau belum dapat diakses
+    let daftarKaryawan = [
+      { nik: '020120201', nama: 'Karyawan 1' },
+      { nik: '020120202', nama: 'Karyawan 2' }
+    ];
 
     const formPage = document.getElementById('formPage');
     const summaryPage = document.getElementById('summaryPage');
@@ -283,6 +292,7 @@
     const btnAmbilFoto = document.getElementById('btnAmbilFoto');
     const canvas = document.getElementById('watermarkCanvas');
     const nikInput = document.getElementById('nik');
+    const karyawanSelect = document.getElementById('karyawanSelect');
     const nikSuggestBox = document.getElementById('nikSuggestBox');
     const lokasiInput = document.getElementById('lokasi');
     const koordinatInput = document.getElementById('koordinat');
@@ -295,54 +305,77 @@
     let uploadedFotoUrl = '';
     let currentReport = null;
 
-    async function muatDaftarKaryawan() {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('GANTI_DENGAN_WEB_APP_URL_ANDA')) return;
-      try {
-        const res = await fetch(APPS_SCRIPT_URL);
-        const json = await res.json();
-        if (json.status === 'ok' && Array.isArray(json.karyawan)) {
-          daftarKaryawan = json.karyawan;
-        }
-      } catch (_) {}
-    }
-    muatDaftarKaryawan();
-
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
     }
 
+    function isiDropdownKaryawan() {
+      const opsiAwal = '<option value="">-- Pilih dari daftar karyawan --</option>';
+      const opsiItem = daftarKaryawan.map(k => {
+        const label = k.nama ? `${k.nik} - ${k.nama}` : k.nik;
+        return `<option value="${escapeHtml(k.nik)}">${escapeHtml(label)}</option>`;
+      }).join('');
+      karyawanSelect.innerHTML = opsiAwal + opsiItem;
+    }
+    isiDropdownKaryawan();
+
+    async function muatDaftarKaryawan() {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('GANTI_DENGAN_WEB_APP_URL_ANDA')) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, { method: 'GET', redirect: 'follow' });
+        const text = await res.text();
+        const json = JSON.parse(text);
+        if (json.status === 'ok' && Array.isArray(json.karyawan) && json.karyawan.length > 0) {
+          daftarKaryawan = json.karyawan;
+          isiDropdownKaryawan();
+        }
+      } catch (_) {}
+    }
+    muatDaftarKaryawan();
+
     function tampilkanSugestiKaryawan(keyword) {
       const q = keyword.trim().toLowerCase();
-      if (!q) {
+      const sumber = q
+        ? daftarKaryawan.filter(k => k.nik.toLowerCase().includes(q) || k.nama.toLowerCase().includes(q))
+        : daftarKaryawan;
+
+      if (sumber.length === 0) {
         nikSuggestBox.style.display = 'none';
         return;
       }
-      const cocok = daftarKaryawan.filter(k =>
-        k.nik.toLowerCase().includes(q) || k.nama.toLowerCase().includes(q)
-      );
-      if (cocok.length === 0) {
-        nikSuggestBox.style.display = 'none';
-        return;
-      }
-      nikSuggestBox.innerHTML = cocok.map(k => `
-        <div class="suggest-item" data-nik="${escapeHtml(k.nik)}" data-nama="${escapeHtml(k.nama)}">
+
+      nikSuggestBox.innerHTML = sumber.map(k => `
+        <div class="suggest-item" data-nik="${escapeHtml(k.nik)}">
           <span class="suggest-nik">${escapeHtml(k.nik)}</span>
-          <span class="suggest-nama">- ${escapeHtml(k.nama)}</span>
+          ${k.nama ? `<span class="suggest-nama">- ${escapeHtml(k.nama)}</span>` : ''}
         </div>
       `).join('');
       nikSuggestBox.style.display = 'block';
     }
 
-    nikInput.addEventListener('input', () => tampilkanSugestiKaryawan(nikInput.value));
+    nikInput.addEventListener('input', () => {
+      karyawanSelect.value = '';
+      tampilkanSugestiKaryawan(nikInput.value);
+    });
     nikInput.addEventListener('focus', () => tampilkanSugestiKaryawan(nikInput.value));
+
+    karyawanSelect.addEventListener('change', () => {
+      if (karyawanSelect.value) {
+        nikInput.value = karyawanSelect.value;
+        nikSuggestBox.style.display = 'none';
+      }
+    });
+
     nikSuggestBox.addEventListener('click', (e) => {
       const item = e.target.closest('.suggest-item');
       if (!item) return;
       nikInput.value = item.dataset.nik;
+      karyawanSelect.value = item.dataset.nik;
       nikSuggestBox.style.display = 'none';
     });
+
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#nik') && !e.target.closest('#nikSuggestBox')) {
         nikSuggestBox.style.display = 'none';
@@ -382,7 +415,7 @@
         videoStream.style.display = 'block';
         btnAmbilFoto.style.display = 'block';
         btnGantiKamera.style.display = 'block';
-        btnBukaKamera.textContent = '📷 Ulangi';
+        btnBukaKamera.textContent = '?? Ulangi';
       } catch (err) {
         camPlaceholder.style.display = 'block';
         alert('Akses kamera ditolak atau tidak tersedia. Pastikan izin kamera di browser HP sudah diaktifkan.');
@@ -406,7 +439,7 @@
       camPlaceholder.style.display = 'none';
       formPhotoPreview.src = rawImageSrc;
       formPhotoPreview.style.display = 'block';
-      btnBukaKamera.textContent = '📷 Foto Ulang';
+      btnBukaKamera.textContent = '?? Foto Ulang';
     });
 
     function ambilGpsTerkini() {
@@ -480,18 +513,28 @@
 
     async function kirimKeGoogleSheets(payload) {
       if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('GANTI_DENGAN_WEB_APP_URL_ANDA')) {
-        return { ok: false };
+        return { ok: false, error: 'URL Apps Script belum diisi' };
       }
       try {
         const res = await fetch(APPS_SCRIPT_URL, {
           method: 'POST',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        const json = await res.json();
-        return { ok: json.status === 'ok', fotoUrl: json.fotoUrl || '' };
+        const text = await res.text();
+        let json = null;
+        try {
+          json = JSON.parse(text);
+        } catch (_) {
+          return { ok: false, error: 'Respons Apps Script bukan JSON valid (cek deployment)' };
+        }
+        if (json.status === 'ok') {
+          return { ok: true, fotoUrl: json.fotoUrl || '' };
+        }
+        return { ok: false, error: json.message || 'Gagal menyimpan ke Sheet' };
       } catch (err) {
-        return { ok: false };
+        return { ok: false, error: err.message || 'Koneksi ke Apps Script gagal' };
       }
     }
 
@@ -541,11 +584,14 @@
 
       if (simpanRes.ok) {
         uploadedFotoUrl = simpanRes.fotoUrl || '';
-        statusBadge.textContent = '✓ TERSIMPAN';
+        statusBadge.textContent = '? TERSIMPAN';
         statusBadge.classList.remove('pending');
       } else {
         statusBadge.textContent = 'LOKAL / BELUM SYNC';
         statusBadge.classList.add('pending');
+        if (simpanRes.error) {
+          alert('Info penyimpanan: ' + simpanRes.error);
+        }
       }
 
       currentReport = {
@@ -560,7 +606,7 @@
       document.getElementById('outKeperluan').textContent = keperluan;
       document.getElementById('outHasil').textContent = hasil;
       document.getElementById('outTindakLanjut').textContent = tindakLanjut;
-      document.getElementById('outLokasi').textContent = '📍 ' + lokasi;
+      document.getElementById('outLokasi').textContent = '?? ' + lokasi;
       document.getElementById('outKoordinat').textContent = 'Koordinat: ' + koordinat;
 
       const summaryPhoto = document.getElementById('summaryPhoto');
@@ -631,13 +677,14 @@
       ['nik', 'nama', 'usaha', 'keperluan', 'hasil', 'tindakLanjut'].forEach(id => {
         document.getElementById(id).value = '';
       });
+      karyawanSelect.value = '';
       rawImageSrc = null;
       watermarkedDataUrl = null;
       uploadedFotoUrl = '';
       currentReport = null;
       formPhotoPreview.style.display = 'none';
       camPlaceholder.style.display = 'block';
-      btnBukaKamera.textContent = '📷 Buka Kamera';
+      btnBukaKamera.textContent = '?? Buka Kamera';
       ambilGpsTerkini();
       kembaliKeForm();
     });
