@@ -270,14 +270,10 @@
 
   <script>
     // GANTI DENGAN WEB APP URL GOOGLE APPS SCRIPT ANDA (berakhiran /exec)
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/library/d/1qiWXsRRYsfiWFq3Zt5k6guK5duSuzWELr1EcNpgEwmkehfHap6_ndfLJ/3';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwNH4Y6ZqJSBrGMcYTt44ncs3-BbPlaUvfYAwYSw2prhRnNMuf_U3EUYZ2a-1iOatMV6A/exec';
     const DEFAULT_WA_NUMBER = '';
 
-    // Daftar cadangan jika sheet 'Karyawan' kosong atau belum dapat diakses
-    let daftarKaryawan = [
-      { nik: '020120201', nama: 'Karyawan 1' },
-      { nik: '020120202', nama: 'Karyawan 2' }
-    ];
+    let daftarKaryawan = [];
 
     const formPage = document.getElementById('formPage');
     const summaryPage = document.getElementById('summaryPage');
@@ -319,19 +315,22 @@
       }).join('');
       karyawanSelect.innerHTML = opsiAwal + opsiItem;
     }
-    isiDropdownKaryawan();
 
     async function muatDaftarKaryawan() {
       if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('GANTI_DENGAN_WEB_APP_URL_ANDA')) return;
       try {
-        const res = await fetch(APPS_SCRIPT_URL, { method: 'GET', redirect: 'follow' });
+        const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+        const url = `${APPS_SCRIPT_URL}${sep}action=karyawan&_=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
         const text = await res.text();
         const json = JSON.parse(text);
-        if (json.status === 'ok' && Array.isArray(json.karyawan) && json.karyawan.length > 0) {
+        if (json.status === 'ok' && Array.isArray(json.karyawan)) {
           daftarKaryawan = json.karyawan;
           isiDropdownKaryawan();
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('Gagal memuat daftar karyawan:', err);
+      }
     }
     muatDaftarKaryawan();
 
